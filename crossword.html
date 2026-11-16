@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>body{margin:0}</style>
+<title>Anniversary Crossword</title>
+<meta name="crossword:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap">
+<style>
+  
+  :root {
+    
+    --bg: #2E2145;
+    --sky-mid: #6B3866;
+    --sky-low: #A24E68;
+    --glow: rgba(255, 170, 120, 0.30);
+    --surface: #472A52;
+    --ink: #FFEBDD;
+    --muted: #EBC3CF;
+    --line: #84507A;
+    --accent: #FFA182;
+    --accent-ink: #3A1A2E;
+    --tile: #FFF1E8;
+    --tile-ink: #3A1A2E;
+    --tile-muted: #8A5F78;
+    --tile-line: #E8C3C4;
+    --tile-word: #FFD3C2;
+    --tile-active: #FF9F86;
+    --clue-active: rgba(255, 161, 130, 0.22);
+    --wrong-bg: #F6BBBF;
+    --wrong-ink: #8E1F2F;
+    --hint-ink: #2F5FA8;
+    --star: #FFB07A;
+    --font-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+    --font-body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --cell: 40px;
+    color-scheme: dark;
+  }
+
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; }
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+      radial-gradient(120% 55% at 50% 108%, var(--glow), transparent 70%),
+      linear-gradient(180deg, var(--bg) 0%, var(--sky-mid) 58%, var(--sky-low) 100%);
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 16px;
+    line-height: 1.5;
+    padding-block: 28px 48px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  #sky {
+    position: fixed; inset: -4%; width: 108%; height: 108%; z-index: -1; pointer-events: none;
+    animation: drift 90s ease-in-out infinite alternate;
+  }
+  @keyframes drift { from { transform: translate(-1.6%, -0.8%); } to { transform: translate(1.6%, 0.8%); } }
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(34, 14, 48, 0.30) 0%, rgba(34, 14, 48, 0.04) 50%, rgba(34, 14, 48, 0.18) 100%);
+  }
+  h1 {
+    background: linear-gradient(100deg, #FFE7B8 0%, #FFC59A 24%, #FFA6B8 50%, #9FD6FF 76%, #FFE7B8 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent; -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 8px rgba(30, 10, 40, 0.5)) drop-shadow(0 0 16px rgba(255, 150, 120, 0.55));
+    animation: shimmer 14s ease-in-out infinite alternate;
+  }
+  @keyframes shimmer { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+  .status { text-shadow: 0 1px 8px rgba(30, 10, 40, 0.8); }
+  .clues {
+    background: rgba(36, 16, 50, 0.52); border: 1px solid rgba(255, 200, 190, 0.16);
+    border-radius: 18px; padding: 18px;
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  }
+  #stars { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .wrap { position: relative; z-index: 1; max-width: 1000px; margin: 0 auto; display: grid; gap: 22px; }
+  header { display: grid; gap: 8px; max-width: 60ch; }
+  h1 {
+    font-family: var(--font-display); font-weight: 800; font-size: clamp(30px, 6vw, 52px);
+    line-height: 1.05; margin: 0; text-wrap: balance; letter-spacing: -.02em;
+  }
+
+  .clue-bar {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px 16px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; min-height: 56px;
+  }
+  .clue-bar .tag {
+    font-family: var(--font-display); font-weight: 800; font-size: 14px; color: var(--accent-ink);
+    background: var(--accent); border-radius: 999px; padding: 2px 12px; white-space: nowrap;
+  }
+  .clue-bar .text { font-weight: 500; flex: 1 1 200px; min-width: 0; }
+  .clue-bar .len { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+  .layout { display: grid; gap: 28px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 900px) { .layout { grid-template-columns: auto minmax(0, 1fr); } }
+
+  .board { display: grid; gap: 14px; min-width: 0; }
+  .grid-scroll { overflow-x: auto; padding: 4px; margin: -4px; }
+  .grid { display: grid; gap: 3px; width: max-content; }
+  .blank { width: var(--cell); height: var(--cell); }
+  .cell {
+    position: relative; width: var(--cell); height: var(--cell); border-radius: 7px;
+    background: var(--tile); border: 1px solid var(--tile-line);
+  }
+  .cell.in-word { background: var(--tile-word); }
+  .cell.active { background: var(--tile-active); outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
+  .cell.wrong { background: var(--wrong-bg); }
+  .cell.wrong input { color: var(--wrong-ink); }
+  .cell.hinted input { color: var(--hint-ink); }
+  .cell .num {
+    position: absolute; top: 2px; left: 4px; font-size: max(8px, calc(var(--cell) * 0.27)); line-height: 1;
+    font-weight: 600; color: var(--tile-muted); pointer-events: none; font-variant-numeric: tabular-nums;
+  }
+  .cell input {
+    width: 100%; height: 100%; border: 0; background: transparent; padding: 6px 0 0;
+    text-align: center; text-transform: uppercase; caret-color: transparent; border-radius: 7px;
+    font-family: var(--font-display); font-weight: 800; font-size: calc(var(--cell) * 0.52);
+    color: var(--tile-ink); outline: none; cursor: pointer;
+  }
+
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer; border-radius: 999px; padding: 9px 20px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+  }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button:focus-visible, .clues li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .status { color: var(--muted); font-size: 14px; min-height: 1.5em; }
+
+  .clues { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); min-width: 0; }
+  .clues h2 {
+    font-family: var(--font-display); font-size: 14px; letter-spacing: .14em; text-transform: uppercase;
+    margin: 0 0 8px; color: var(--accent);
+  }
+  .clues ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .clues li {
+    display: grid; grid-template-columns: 2.2em 1fr; gap: 6px; padding: 7px 10px; border-radius: 10px; cursor: pointer;
+  }
+  .clues li:hover { background: var(--surface); }
+  .clues li.active { background: var(--clue-active); }
+  .clues li.done { color: var(--muted); }
+  .clues .n { font-family: var(--font-display); font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+  .finale { max-width: 60ch; }
+  .finale-link {
+    display: inline-block; font-family: var(--font-display); font-weight: 800; font-size: 20px;
+    background: var(--accent); color: var(--accent-ink); border-radius: 16px; padding: 16px 24px;
+    text-decoration: none; text-wrap: balance;
+  }
+  .finale-link:not([href]) { cursor: default; }
+  .finale-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+  .modal {
+    position: fixed; inset: 0; z-index: 50; display: grid; place-items: center;
+    padding: 20px max(16px, env(safe-area-inset-right, 0px)) 20px max(16px, env(safe-area-inset-left, 0px));
+    background: rgba(24, 8, 36, 0.72);
+    -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  }
+  .modal-card {
+    width: min(100%, 420px); max-height: 100%; overflow-y: auto; display: grid; gap: 16px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 22px;
+    box-shadow: 0 20px 60px rgba(20, 4, 30, 0.55);
+  }
+  .modal-pic {
+    border-radius: 14px; overflow: hidden; display: grid; place-items: center; min-height: 160px;
+    background: linear-gradient(160deg, #6B3866, #A24E68 60%, #E98A6A);
+    border: 1px dashed rgba(255, 235, 221, 0.35);
+  }
+  .modal-pic img { display: block; width: 100%; max-height: 50vh; object-fit: contain; }
+  .modal-pic.empty { aspect-ratio: 4 / 3; }
+  .modal-pic.empty svg { width: 28%; height: auto; opacity: .5; }
+  .modal-actions { display: grid; gap: 10px; }
+  .modal-actions button { width: 100%; border-radius: 16px; padding: 13px 18px; }
+  .maker { border: 1px dashed var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 10px; max-width: 70ch; }
+  .maker h2 { margin: 0; font-family: var(--font-display); font-size: 18px; }
+  .maker p, .maker ul { margin: 0; }
+  .maker ul { padding-left: 20px; }
+
+  .solved .cell { animation: lift .55s ease both; animation-delay: calc(var(--d) * 45ms); }
+  @keyframes lift {
+    0% { transform: translateY(0); }
+    40% { transform: translateY(-7px); background: var(--accent); }
+    100% { transform: translateY(0); }
+  }
+  @media (prefers-reduced-motion: reduce) { .solved .cell { animation: none; } #sky, h1 { animation: none; } }
+</style>
+
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="stars" aria-hidden="true"></canvas>
+<div class="wrap">
+  <header>
+    <h1 id="title"></h1>
+  </header>
+
+  <div class="clue-bar" id="clueBar" aria-live="polite"></div>
+
+  <div class="layout">
+    <section class="board">
+      <div class="grid-scroll"><div class="grid" id="grid" role="grid" aria-label="Crossword grid"></div></div>
+      <div class="controls">
+        <button class="primary" id="checkBtn" type="button">Check my answers</button>
+        <button id="hintBtn" type="button">Give me a letter</button>
+        <span class="status" id="status" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+    <section class="clues" id="clues"></section>
+  </div>
+
+  <section class="finale" id="finale" hidden>
+    <a id="finaleLink" class="finale-link" target="_blank" rel="noopener"></a>
+  </section>
+
+  <div class="modal" id="hintModal" role="dialog" aria-modal="true" aria-label="Hint" hidden>
+    <div class="modal-card">
+      <div class="modal-pic empty" id="hintPic">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#FFEBDD" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>
+      </div>
+      <div class="modal-actions">
+        <button class="primary" id="hintYes" type="button">I'm a chud and i need help</button>
+        <button id="hintNo" type="button">I'm a chad and ts ez no bozo</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+
+const PUZZLE = {
+  title: "Holdup chat you gotta play this first. Winner gets 67 million kissies",
+  words: [
+    { answer: "NISHI",       clue: "Your nickname for me" },
+    { answer: "GREEN",       clue: "The background colour of our first relationship template" },
+    { answer: "MAY",         clue: "The month we first got freaky" },
+    { answer: "ICESKATING",  clue: "A sport(?) you once told me you wanted us to do together" },
+    { answer: "LOVELETTERS", clue: "The game you always lost" },
+    { answer: "BROCCOLI",    clue: "A vegetable I want you to try" },
+    { answer: "JAPAN",       clue: "If we went on a honeymoon, where would I want to go?" },
+    { answer: "VIVI",        clue: "Our Stardew daughter's name" },
+    { answer: "GERMAN",      clue: "The language we were both gonna learn" },
+    { answer: "ROKO",        clue: "The name of the orange cat I befriended years ago" },
+    { answer: "BORED",       clue: "We once had the same Discord status together. What was it?" },
+    { answer: "REPO",        clue: "My favorite game last year" },
+    { answer: "LAUGH",       clue: "I always wanted a guy who would make me ____" }
+  ],
+  
+  hintPictures: [
+    "pics/hint1.jpg",
+    "pics/hint2.jpg",
+    "pics/hint3.jpg",
+    "pics/hint4.jpg",
+    "pics/hint5.jpg",
+    "pics/hint6.jpg",
+    "pics/hint7.jpg",
+    "pics/hint8.jpg"
+  ],
+  finaleLinkText: "Ohmygosh my smart handsome boy, you made it! Click on this to move forward.",
+  finaleUrl: "https://teabeil.github.io/ppt/" 
+};
+
+
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function buildAttempt(order, rng) {
+  const cells = new Map();
+  const placed = [];
+  let minR = 0, maxR = 0, minC = 0, maxC = 0;
+  const K = (r, c) => r + ',' + c;
+  const get = (r, c) => cells.get(K(r, c));
+
+  function check(w, r, c, dir) {
+    const dr = dir === 'D' ? 1 : 0, dc = dir === 'A' ? 1 : 0, n = w.answer.length;
+    if (get(r - dr, c - dc) || get(r + dr * n, c + dc * n)) return -1;
+    let inter = 0;
+    for (let k = 0; k < n; k++) {
+      const rr = r + dr * k, cc = c + dc * k, cell = get(rr, cc);
+      if (cell) {
+        if (cell.ch !== w.answer[k] || cell[dir] !== undefined) return -1;
+        inter++;
+      } else if (get(rr + dc, cc + dr) || get(rr - dc, cc - dr)) {
+        return -1;
+      }
+    }
+    return inter;
+  }
+
+  function put(w, r, c, dir) {
+    const dr = dir === 'D' ? 1 : 0, dc = dir === 'A' ? 1 : 0, n = w.answer.length;
+    for (let k = 0; k < n; k++) {
+      const rr = r + dr * k, cc = c + dc * k;
+      let cell = get(rr, cc);
+      if (!cell) { cell = { ch: w.answer[k], r: rr, c: cc, A: undefined, D: undefined }; cells.set(K(rr, cc), cell); }
+      cell[dir] = w.id;
+    }
+    minR = Math.min(minR, r); minC = Math.min(minC, c);
+    maxR = Math.max(maxR, r + dr * (n - 1)); maxC = Math.max(maxC, c + dc * (n - 1));
+    placed.push({ id: w.id, answer: w.answer, clue: w.clue, r, c, dir });
+  }
+
+  function tryPlace(w) {
+    let best = null;
+    const n = w.answer.length;
+    for (const cell of cells.values()) {
+      for (let i = 0; i < n; i++) {
+        if (w.answer[i] !== cell.ch) continue;
+        for (const dir of ['A', 'D']) {
+          if (cell[dir] !== undefined) continue;
+          const r = cell.r - (dir === 'D' ? i : 0);
+          const c = cell.c - (dir === 'A' ? i : 0);
+          const inter = check(w, r, c, dir);
+          if (inter < 1) continue;
+          const r1 = r + (dir === 'D' ? n - 1 : 0), c1 = c + (dir === 'A' ? n - 1 : 0);
+          const h = Math.max(maxR, r1) - Math.min(minR, r) + 1;
+          const wd = Math.max(maxC, c1) - Math.min(minC, c) + 1;
+          const score = inter * 3 - h * wd * 0.35 - Math.abs(h - wd) * 0.4 + rng() * 2;
+          if (!best || score > best.score) best = { r, c, dir, score };
+        }
+      }
+    }
+    if (!best) return false;
+    put(w, best.r, best.c, best.dir);
+    return true;
+  }
+
+  put(order[0], 0, 0, 'A');
+  let left = order.slice(1);
+  let progress = true;
+  while (left.length && progress) {
+    progress = false;
+    const next = [];
+    for (const w of left) { if (tryPlace(w)) progress = true; else next.push(w); }
+    left = next;
+  }
+  return { cells, placed, unplaced: left, rows: maxR - minR + 1, cols: maxC - minC + 1, minR, minC };
+}
+
+function generate(rawWords) {
+  const words = rawWords
+    .map((w, i) => ({ id: i, answer: String(w.answer).toUpperCase().replace(/[^A-Z]/g, ''), clue: w.clue }))
+    .filter(w => w.answer.length >= 2);
+  if (!words.length) return { rows: 0, cols: 0, cells: new Map(), words: [], unplaced: [] };
+
+  let best = null;
+  for (let attempt = 0; attempt < 400; attempt++) {
+    const rng = mulberry32(1000 + attempt);
+    const order = words.slice().sort((a, b) =>
+      (b.answer.length + (attempt ? rng() * 3 : 0)) - (a.answer.length + (attempt ? rng() * 3 : 0)));
+    const res = buildAttempt(order, rng);
+    const score = res.placed.length * 100000 - res.rows * res.cols * 10 - Math.abs(res.rows - res.cols) * 5;
+    if (!best || score > best.score) best = { score, res };
+  }
+  const res = best.res;
+
+  const cells = new Map();
+  for (const cell of res.cells.values()) {
+    const r = cell.r - res.minR, c = cell.c - res.minC;
+    cells.set(r + ',' + c, { ch: cell.ch, r, c, A: cell.A, D: cell.D, num: 0 });
+  }
+  const placed = res.placed.map(w => ({ ...w, r: w.r - res.minR, c: w.c - res.minC }));
+  const starts = new Map();
+  for (const w of placed) starts.set(w.r + ',' + w.c, true);
+  let num = 0;
+  for (let r = 0; r < res.rows; r++) {
+    for (let c = 0; c < res.cols; c++) {
+      const key = r + ',' + c;
+      if (starts.has(key)) { num++; cells.get(key).num = num; }
+    }
+  }
+  for (const w of placed) {
+    w.num = cells.get(w.r + ',' + w.c).num;
+    w.keys = [];
+    for (let k = 0; k < w.answer.length; k++) {
+      w.keys.push((w.r + (w.dir === 'D' ? k : 0)) + ',' + (w.c + (w.dir === 'A' ? k : 0)));
+    }
+  }
+  placed.sort((a, b) => a.num - b.num);
+  return { rows: res.rows, cols: res.cols, cells, words: placed, unplaced: res.unplaced };
+}
+</script>
+
+<script>
+(function () {
+  const P = generate(PUZZLE.words);
+  const $ = id => document.getElementById(id);
+  const gridEl = $('grid'), statusEl = $('status');
+
+  $('title').textContent = PUZZLE.title;
+  const fl = $('finaleLink');
+  fl.textContent = PUZZLE.finaleLinkText;
+  if (PUZZLE.finaleUrl) fl.href = PUZZLE.finaleUrl;
+
+  const wordById = new Map(P.words.map(w => [w.id, w]));
+  const inputs = new Map();
+  const cellEls = new Map();
+  const clueEls = new Map();
+  let cur = null, dir = 'A';
+
+  
+  gridEl.style.gridTemplateColumns = 'repeat(' + P.cols + ', var(--cell))';
+  for (let r = 0; r < P.rows; r++) {
+    for (let c = 0; c < P.cols; c++) {
+      const key = r + ',' + c, cell = P.cells.get(key);
+      if (!cell) { const b = document.createElement('div'); b.className = 'blank'; gridEl.appendChild(b); continue; }
+      const el = document.createElement('div');
+      el.className = 'cell'; el.style.setProperty('--d', r + c);
+      if (cell.num) { const n = document.createElement('span'); n.className = 'num'; n.textContent = cell.num; el.appendChild(n); }
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.maxLength = 2; inp.id = 'cell-' + r + '-' + c;
+      inp.autocomplete = 'off'; inp.autocapitalize = 'characters'; inp.spellcheck = false;
+      inp.setAttribute('autocorrect', 'off'); inp.setAttribute('enterkeyhint', 'next');
+      inp.setAttribute('aria-label', 'Row ' + (r + 1) + ', column ' + (c + 1));
+      el.appendChild(inp); gridEl.appendChild(el);
+      inputs.set(key, inp); cellEls.set(key, el);
+      wire(inp, el, key, r, c);
+    }
+  }
+
+  
+  const cluesEl = $('clues');
+  [['A', 'Across'], ['D', 'Down']].forEach(([d, label]) => {
+    const list = P.words.filter(w => w.dir === d);
+    if (!list.length) return;
+    const box = document.createElement('div');
+    const h = document.createElement('h2'); h.textContent = label; box.appendChild(h);
+    const ol = document.createElement('ol');
+    list.forEach(w => {
+      const li = document.createElement('li'); li.tabIndex = 0;
+      const n = document.createElement('span'); n.className = 'n'; n.textContent = w.num;
+      const t = document.createElement('span'); t.textContent = w.clue + ' (' + w.answer.length + ')';
+      li.append(n, t); ol.appendChild(li); clueEls.set(w.id + w.dir, li);
+      const go = () => { dir = w.dir; focusCell(firstEmpty(w) || w.keys[0]); };
+      li.addEventListener('click', go);
+      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+    box.appendChild(ol); cluesEl.appendChild(box);
+  });
+
+  
+  function cellOf(key) { return P.cells.get(key); }
+  function activeWord() {
+    if (!cur) return null;
+    const cell = cellOf(cur);
+    if (cell[dir] === undefined) dir = dir === 'A' ? 'D' : 'A';
+    return wordById.get(cell[dir]);
+  }
+  function firstEmpty(w) { return w.keys.find(k => !inputs.get(k).value); }
+  function focusCell(key) { const i = inputs.get(key); if (i) i.focus(); }
+
+  function selectCell(key, toggle) {
+    const cell = cellOf(key);
+    if (toggle && cur === key && cell.A !== undefined && cell.D !== undefined) dir = dir === 'A' ? 'D' : 'A';
+    else if (dir === 'A' && cell.A === undefined) dir = 'D';
+    else if (dir === 'D' && cell.D === undefined) dir = 'A';
+    cur = key; paint();
+  }
+
+  function paint() {
+    cellEls.forEach(el => el.classList.remove('in-word', 'active'));
+    clueEls.forEach(li => li.classList.remove('active'));
+    const w = activeWord(); if (!w) return;
+    w.keys.forEach(k => cellEls.get(k).classList.add('in-word'));
+    cellEls.get(cur).classList.add('active');
+    clueEls.get(w.id + w.dir).classList.add('active');
+    $('clueBar').innerHTML = '';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = w.num + ' ' + (w.dir === 'A' ? 'Across' : 'Down');
+    const txt = document.createElement('span'); txt.className = 'text'; txt.textContent = w.clue;
+    const len = document.createElement('span'); len.className = 'len'; len.textContent = w.answer.length + ' letters';
+    $('clueBar').append(tag, txt, len);
+  }
+
+  function showStartClue() {
+    if (!P.words.length) return;
+    const w = P.words[0]; dir = w.dir; cur = w.keys[0]; paint();
+  }
+
+  function wire(inp, el, key, r, c) {
+    inp.addEventListener('pointerdown', () => selectCell(key, true));
+    inp.addEventListener('focus', () => { if (cur !== key) selectCell(key, false); inp.select(); });
+    inp.addEventListener('input', () => {
+      const v = inp.value.replace(/[^a-z]/gi, '').slice(-1).toUpperCase();
+      inp.value = v; el.classList.remove('wrong', 'hinted');
+      if (v) {
+        const w = activeWord(); const i = w.keys.indexOf(key);
+        if (i < w.keys.length - 1) focusCell(w.keys[i + 1]);
+      }
+      statusEl.textContent = ''; save(); checkSolved(true);
+    });
+    inp.addEventListener('keydown', e => {
+      const k = e.key;
+      if (k === 'Backspace') {
+        e.preventDefault();
+        if (inp.value) { inp.value = ''; el.classList.remove('wrong', 'hinted'); save(); }
+        else { const w = activeWord(); const i = w.keys.indexOf(key); if (i > 0) { const pk = w.keys[i - 1]; inputs.get(pk).value = ''; cellEls.get(pk).classList.remove('wrong', 'hinted'); focusCell(pk); save(); } }
+      } else if (k.startsWith('Arrow')) {
+        e.preventDefault();
+        const dr = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+        const dc = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
+        let rr = r + dr, cc = c + dc;
+        while (rr >= 0 && cc >= 0 && rr < P.rows && cc < P.cols) {
+          const nk = rr + ',' + cc;
+          if (P.cells.has(nk)) { dir = dr ? 'D' : 'A'; focusCell(nk); selectCell(nk, false); break; }
+          rr += dr; cc += dc;
+        }
+      } else if (k === 'Tab') {
+        e.preventDefault();
+        const order = P.words.filter(w => w.dir === 'A').concat(P.words.filter(w => w.dir === 'D'));
+        const w = activeWord(); let i = order.indexOf(w) + (e.shiftKey ? -1 : 1);
+        i = (i + order.length) % order.length;
+        dir = order[i].dir; focusCell(firstEmpty(order[i]) || order[i].keys[0]);
+      } else if (k === ' ' || k === 'Enter') {
+        e.preventDefault(); selectCell(key, true);
+      }
+    });
+  }
+
+  
+  function solvedNow() {
+    for (const [key, cell] of P.cells) if (inputs.get(key).value !== cell.ch) return false;
+    return P.cells.size > 0;
+  }
+  let celebrated = false;
+  function checkSolved(animate) {
+    P.words.forEach(w => {
+      const ok = w.keys.every(k => inputs.get(k).value === cellOf(k).ch);
+      clueEls.get(w.id + w.dir).classList.toggle('done', ok);
+    });
+    if (solvedNow()) {
+      $('finale').hidden = false;
+      if (animate && !celebrated) { gridEl.classList.remove('solved'); void gridEl.offsetWidth; gridEl.classList.add('solved'); $('finale').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+      celebrated = true; statusEl.textContent = '';
+    }
+  }
+  $('checkBtn').addEventListener('click', () => {
+    let wrong = 0, filled = 0;
+    cellEls.forEach((el, key) => {
+      const v = inputs.get(key).value; el.classList.remove('wrong');
+      if (v) { filled++; if (v !== cellOf(key).ch) { el.classList.add('wrong'); wrong++; } }
+    });
+    statusEl.textContent = !filled ? 'Nothing to check yet. Type a few letters first.'
+      : wrong ? wrong + (wrong === 1 ? ' letter looks' : ' letters look') + ' off. They are marked in red.'
+      : solvedNow() ? '' : 'All the letters so far are right. Keep going!';
+  });
+  function giveLetter() {
+    const w = activeWord() || P.words[0]; if (!w) return;
+    const key = w.keys.includes(cur) && !inputs.get(cur).value ? cur : firstEmpty(w);
+    if (!key) { statusEl.textContent = 'This word is already filled in.'; return; }
+    inputs.get(key).value = cellOf(key).ch;
+    cellEls.get(key).classList.remove('wrong'); cellEls.get(key).classList.add('hinted');
+    statusEl.textContent = ''; save(); checkSolved(true);
+  }
+
+  
+  const modal = $('hintModal'), picBox = $('hintPic');
+  const emptyPic = picBox.innerHTML;
+  const pics = (PUZZLE.hintPictures || []).filter(x => x && String(x).trim());
+  let picIndex = 0;
+  function showPic() {
+    picBox.innerHTML = emptyPic; picBox.classList.add('empty');
+    if (!pics.length) return;
+    const img = new Image(); img.alt = '';
+    img.onload = () => { picBox.classList.remove('empty'); picBox.innerHTML = ''; picBox.appendChild(img); };
+    img.src = pics[picIndex % pics.length]; picIndex++;
+  }
+  function openHint() { showPic(); modal.hidden = false; $('hintNo').focus(); }
+  function closeHint() { modal.hidden = true; $('hintBtn').focus(); }
+  $('hintBtn').addEventListener('click', openHint);
+  $('hintYes').addEventListener('click', () => { closeHint(); giveLetter(); });
+  $('hintNo').addEventListener('click', closeHint);
+  modal.addEventListener('click', e => { if (e.target === modal) closeHint(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) closeHint(); });
+
+  
+  const storeKey = 'xword:' + P.words.map(w => w.answer).join('-');
+  function save() {
+    try {
+      const o = {}; inputs.forEach((i, k) => { if (i.value) o[k] = i.value; });
+      localStorage.setItem(storeKey, JSON.stringify(o));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      const o = JSON.parse(localStorage.getItem(storeKey) || '{}');
+      Object.keys(o).forEach(k => { if (inputs.has(k)) inputs.get(k).value = o[k]; });
+    } catch (e) {}
+  }
+
+  
+  function maker() {
+    if (!$('maker')) return;
+    const on = location.hash === '#maker';
+    $('maker').hidden = !on; if (!on) return;
+    $('makerSummary').textContent = P.words.length + ' of ' + PUZZLE.words.length + ' words fit in the grid.';
+    const ul = $('makerList'); ul.innerHTML = '';
+    P.unplaced.forEach(w => { const li = document.createElement('li'); li.textContent = 'Did not fit: ' + w.answer + '. Try a word that shares letters with the others.'; ul.appendChild(li); });
+    P.words.forEach(w => { const li = document.createElement('li'); li.textContent = w.num + ' ' + (w.dir === 'A' ? 'Across' : 'Down') + ': ' + w.answer; ul.appendChild(li); });
+  }
+  if ($('revealBtn')) $('revealBtn').addEventListener('click', () => {
+    inputs.forEach((i, k) => { i.value = cellOf(k).ch; }); checkSolved(true);
+  });
+  window.addEventListener('hashchange', maker);
+
+  
+  function size() {
+    const avail = Math.min(document.documentElement.clientWidth - 40, 560);
+    const cell = Math.max(22, Math.min(46, Math.floor((avail - (P.cols - 1) * 3) / Math.max(P.cols, 1))));
+    document.documentElement.style.setProperty('--cell', cell + 'px');
+  }
+  window.addEventListener('resize', size);
+
+  size(); load(); showStartClue(); checkSolved(false); maker();
+})();
+</script>
+
+<script>
+
+(function () {
+  const cv = document.getElementById('stars'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let w = 0, h = 0, stars = [];
+  function build() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    w = window.innerWidth; h = window.innerHeight;
+    cv.width = w * dpr; cv.height = h * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.max(30, Math.min(110, Math.round(w * h / 9000)));
+    stars = Array.from({ length: n }, () => ({
+      x: Math.random() * w, y: Math.random() * h,
+      r: 0.8 + Math.random() * 1.9,
+      ph: Math.random() * 6.283, sp: 0.5 + Math.random() * 1.6,
+      big: Math.random() < 0.18
+    }));
+  }
+  function draw(t) {
+    ctx.clearRect(0, 0, w, h);
+    const col = getComputedStyle(document.documentElement).getPropertyValue('--star').trim() || '#F08A1C';
+    ctx.fillStyle = col; ctx.strokeStyle = col; ctx.shadowColor = col;
+    for (const s of stars) {
+      const a = still ? 0.6 : 0.15 + 0.85 * (0.5 + 0.5 * Math.sin(t / 1000 * s.sp + s.ph));
+      ctx.globalAlpha = a; ctx.shadowBlur = 6 + s.r * 3;
+      if (s.big) {
+        const L = s.r * 4.2; ctx.lineWidth = 1; ctx.beginPath();
+        ctx.moveTo(s.x - L, s.y); ctx.lineTo(s.x + L, s.y);
+        ctx.moveTo(s.x, s.y - L); ctx.lineTo(s.x, s.y + L); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 6.283); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (!still) requestAnimationFrame(draw);
+  }
+  build(); requestAnimationFrame(draw);
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { build(); if (still) draw(0); }, 150); });
+})();
+</script>
+
+<script>
+
+(function () {
+  const cv = document.getElementById('sky'); if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const SEED = 7;
+  function hash(ix, iy) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(SEED, 1442695041);
+    n = Math.imul(n ^ (n >>> 13), 1274126177); n ^= n >>> 16;
+    return (n >>> 0) / 4294967295;
+  }
+  function noise(x, y) {
+    const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(ix, iy), b = hash(ix + 1, iy), c = hash(ix, iy + 1), d = hash(ix + 1, iy + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function fbm(x, y, o) {
+    let s = 0, a = 0.5, n = 0;
+    for (let i = 0; i < o; i++) {
+      s += a * noise(x, y); n += a; a *= 0.5;
+      const t = x * 1.9 + y * 0.35 + 5.2; y = y * 1.9 - x * 0.35 + 1.7; x = t;
+    }
+    return s / n;
+  }
+  const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const STOPS = [
+    [0.00, [78, 62, 176]], [0.18, [152, 84, 192]], [0.38, [228, 100, 142]],
+    [0.58, [250, 136, 98]], [0.78, [255, 178, 64]], [1.00, [196, 94, 44]]
+  ];
+  function ramp(t) {
+    for (let i = 1; i < STOPS.length; i++) {
+      if (t <= STOPS[i][0]) return mix(STOPS[i - 1][1], STOPS[i][1], (t - STOPS[i - 1][0]) / (STOPS[i][0] - STOPS[i - 1][0]));
+    }
+    return STOPS[STOPS.length - 1][1];
+  }
+  const HORIZON = 0.88;
+  function colour(u, v, asp) {
+    const X = u * asp, Y = v;
+    if (v > HORIZON) {
+      const s = (v - HORIZON) / (1 - HORIZON);
+      let c = mix([206, 104, 48], [112, 48, 74], Math.pow(s, 0.7));
+      const r = fbm(X * 9, v * 150, 3);
+      c = mix(c, [255, 168, 78], sm(0.5, 0.85, r) * 0.55 * (1 - s * 0.7));
+      return mix(c, [60, 28, 62], sm(0.55, 0.9, r * 0.4 + s * 0.6) * 0.25);
+    }
+    const sv = v / HORIZON;
+    const wx = fbm(X * 1.4 + 3.1, Y * 1.4, 3), wy = fbm(X * 1.4, Y * 1.4 + 7.7, 3);
+    const cl = fbm(X * 3.1 + wx * 1.3, Y * 4.0 + wy * 1.3, 5);
+    let c = ramp(sv);
+    c = mix(c, [96, 128, 226], sm(0.5, 0.95, u) * (1 - sm(0.1, 0.38, v)) * (1 - sm(0.45, 0.75, cl)) * 0.85);
+    c = mix(c, [255, 200, 150], sm(0.5, 0.78, cl) * 0.5);
+    c = mix(c, [122, 52, 126], sm(0.5, 0.2, cl) * 0.5);
+    let m = fbm(X * 1.7 + wx * 0.9 + 20, Y * 2.5 + wy * 0.9, 5);
+    m += 0.12 * (1 - u) + 0.05 * u * sm(0.4, 0.6, v);
+    const region = sm(0.42, 0.62, v) * (1 - sm(0.8, 0.88, v));
+    const d = sm(0.5, 0.64, m) * region;
+    if (d > 0) {
+      const lit = mix([52, 24, 74], [168, 82, 118], sm(0.45, 0.8, cl) * 0.6 + (1 - d) * 0.3);
+      c = mix(c, lit, Math.min(1, d * 1.15));
+    }
+    const glow = Math.exp(-Math.pow((v - 0.78) / 0.07, 2)) * (1 - d);
+    return [c[0] + 70 * glow, c[1] + 36 * glow, c[2] + 4 * glow];
+  }
+  let lw = 0, lh = 0;
+  function paint() {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    lw = vw; lh = vh;
+    const W = Math.max(120, Math.min(520, Math.round(vw / 3))), H = Math.max(120, Math.min(520, Math.round(vh / 3)));
+    cv.width = W; cv.height = H;
+    const img = ctx.createImageData(W, H), asp = vw / vh;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const c = colour(x / (W - 1), y / (H - 1), asp), i = (y * W + x) * 4;
+        img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+  paint();
+  let rt; window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(() => { if (Math.abs(innerWidth - lw) > 60 || Math.abs(innerHeight - lh) > 220) paint(); }, 250);
+  });
+})();
+</script>
+
+</body>
+</html>
